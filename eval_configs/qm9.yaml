@@ -1,0 +1,41 @@
+# Evaluation config for QM9 (paper Table 3, Table S1, Figure 2).
+#
+# Run:
+#   python -m motifrole_diff.cli.evaluate --config eval_configs/qm9.yaml \
+#       --out results/qm9.csv
+#
+# The sampler is the role-aware reverse process (Algorithm S1), applied
+# identically to both conditions. That is the paper's protocol: the derived
+# schedule is used end-to-end, in training and in generation.
+#
+# The comparison stays matched because the sampler only reads the schedule the
+# checkpoint was trained with. Under the uniform baseline every role shares one
+# exponent, so the schedule term is constant across positions and the ranking
+# reduces to pure confidence - the baseline is sampled schedule-neutrally, by
+# the same code path.
+#
+# Role-aware sampling needs P(role | token id), which scripts/tokenize_dataset.py
+# stores in the tokenized corpus. A corpus without it will raise rather than
+# sample with the wrong exponents.
+dataset: qm9
+tokenized_pt_path: data/qm9_tokens.pt
+data_root: data/raw          # needed for novelty and FCD; omit to get nan for both
+
+num_samples: 5000
+masked_length: 32
+chunk_size: 500
+num_steps: 128               # reverse steps; read by role_aware and ancestral
+sampler: role_aware          # role_aware | confidence | ancestral
+temperature: 0.8
+# `randomness` is not set here on purpose: it is a confidence-sampler option and
+# the role-aware sampler rejects it. Algorithm S1 ranks by
+# `log confidence + log p_unmask` with no noise term.
+fcd_reference_n: 10000       # held-out test molecules used as the FCD reference
+use_ema: true
+seeds: [0, 1, 2, 3, 4]       # the five fixed seeds, shared by both conditions
+
+conditions:
+  - label: uniform
+    ckpt: checkpoints/qm9_uniform/last.ckpt
+  - label: motifrole
+    ckpt: checkpoints/qm9_motifrole/last.ckpt

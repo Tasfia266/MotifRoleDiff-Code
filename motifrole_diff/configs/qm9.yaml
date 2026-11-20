@@ -1,0 +1,87 @@
+# MotifRole-Diff on QM9.
+#
+# Switch condition with `schedule.mode`:
+#   schedule.mode=uniform     -> the uniform-MDLM baseline (all gamma = 1)
+#   schedule.mode=motif_role  -> MotifRole-Diff with the derived exponents below
+# Everything else is identical between the two, which is what makes the
+# comparison matched-compute.
+seed: 42
+
+wandb:
+  name: null
+  project: motifrole-diff
+  group: null
+
+data:
+  name: QM9
+  # Produced by: python -m scripts.tokenize_dataset --dataset qm9
+  tokenized_pt_path: data/qm9_tokens.pt
+  labeled_graph: true
+  undirected: true
+  motif_aware: true          # false reproduces the plain-SENT reference row
+  alpha: 2.0                 # mSENT soft preference for staying inside a motif
+  hard_same_motif_first: false
+  motif_attr_name: motif_ids
+  rng: 0
+  # Role-destruction control: none | global_permute | per_mol_shuffle | global_shuffle
+  role_scramble: none
+  role_scramble_seed: 0
+
+loader:
+  batch_size: 64
+  num_workers: 2
+  pin_memory: true
+  shuffle: true
+
+training:
+  antithetic_sampling: false
+  sampling_eps: 0.0
+  ema: 0.999
+
+# The corruption schedule: the only thing that differs between conditions.
+schedule:
+  mode: motif_role
+  # Derived, not tuned. These come from the measured role criticalities via
+  #   python -m scripts.derive_schedule --dataset qm9 ...
+  # at eta = 2.0 with exponents clipped to [0.25, 4.0]. 'special' is a control
+  # role and stays at 1.0. See paper Fig. 1(b) and Table S5.
+  gamma:
+    special: 1.0
+    interior: 1.065
+    interface: 0.438     # the hardest, most damaging role -> protected (gamma < 1)
+    syntax: 2.367        # easy and low-impact -> absorbs the freed budget
+  # Eq. 4: keeps protected roles from being under-trained. Inert when uniform.
+  inverse_exposure_weighting: true
+
+optim:
+  lr: 3.0e-4
+  beta1: 0.9
+  beta2: 0.999
+  eps: 1.0e-8
+  weight_decay: 0.01
+
+model:
+  vocab_size: 0              # filled in from the tokenizer
+  hidden_size: 256
+  num_hidden_layers: 4
+  num_attention_heads: 8
+  intermediate_size: 1024
+  hidden_dropout_prob: 0.1
+  attention_probs_dropout_prob: 0.1
+  max_position_embeddings: 256
+  type_vocab_size: 2
+  pad_token_id: 0            # filled in from the tokenizer
+
+trainer:
+  max_epochs: 700
+  precision: 32
+  accumulate_grad_batches: 1
+  gradient_clip_val: 1.0
+  log_every_n_steps: 25
+
+callback:
+  _target_: lightning.pytorch.callbacks.ModelCheckpoint
+  dirpath: checkpoints/qm9_motifrole
+  filename: "{epoch}"
+  save_top_k: 0
+  save_last: true

@@ -1,0 +1,29 @@
+# Evaluation config for MOSES (paper Table 4, Table S1, Figure 2).
+#
+#   python -m motifrole_diff.cli.evaluate --config eval_configs/moses.yaml \
+#       --out results/moses.csv
+#
+# Note on FCD and novelty: `split="test"` in MOSESDataset resolves to MOSES's
+# `test_scaffolds.csv`, not `test.csv`, so the reference distribution here is the
+# held-out *scaffold* split. Published MOSES baselines score FCD against the
+# standard test split, so that column is indicative rather than directly
+# comparable to them. Novelty is computed against `train.csv` either way.
+dataset: moses
+tokenized_pt_path: data/moses_tokens.pt
+data_root: data/raw
+
+num_samples: 5000
+masked_length: 64
+chunk_size: 500
+num_steps: 128
+sampler: role_aware          # Algorithm S1, as in the paper; see qm9.yaml
+temperature: 0.8            # `randomness` is confidence-sampler only; see qm9.yaml
+fcd_reference_n: 10000
+use_ema: true
+seeds: [0, 1, 2, 3, 4]
+
+conditions:
+  - label: uniform
+    ckpt: checkpoints/moses_uniform/last.ckpt
+  - label: motifrole
+    ckpt: checkpoints/moses_motifrole/last.ckpt

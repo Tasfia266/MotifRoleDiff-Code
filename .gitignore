@@ -1,0 +1,34 @@
+# --- python --------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# --- compiled Cython extension -------------------------------------------
+# Built from sent_utils.pyx by `pip install -e .`; platform-specific.
+motifrole_diff/tokenizer/*.so
+motifrole_diff/tokenizer/*.pyd
+motifrole_diff/tokenizer/sent_utils.c
+
+# --- data, checkpoints, outputs ------------------------------------------
+data/
+checkpoints/
+results/
+outputs/
+wandb/
+*.ckpt
+*.pt
+!**/stats/*.stats.pt
+
+# --- editors / os --------------------------------------------------------
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
