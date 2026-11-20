@@ -193,7 +193,7 @@ This matters for interpreting results:
   wrong exponents.
 
   Positions are ranked by `log confidence + log p_unmask`, exactly Algorithm S1
-  line 14, with no noise added. The reveal counts `k_t` are an input to S1, and
+  line 14. The reveal counts `k_t` are an input to S1, and
   `linear_reveal_counts` supplies them by splitting the masked positions evenly
   across the reverse steps. Variation across seeds comes from the reveal draw
   (S1 line 18), not from the ranking.
