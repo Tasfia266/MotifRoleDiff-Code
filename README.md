@@ -205,18 +205,6 @@ This matters for interpreting results:
 - **`ancestral`** — the exact ancestral sampler, as a reference point. Also
   role-aware.
 
-### What is not included
-
-- **Trained checkpoints and tokenized corpora.** Everything is reproducible from
-  the commands above; `scripts/upload_to_hf.py` publishes checkpoints if you want
-  to share them.
-- **The measured `role_gammas.json` from the original runs.** The configs ship
-  the *resulting* exponents, and `scripts/derive_schedule.py` re-derives them
-  from a trained baseline. Re-derived values will differ in the last decimal
-  depending on the measurement sample.
-- **Published-baseline numbers** (DiGress, SENT-AR, VAE, JT-VAE, GraphINVENT) are
-  quoted from their papers and are not recomputed here.
-
 ---
 
 ## Notes for readers of the code
@@ -237,13 +225,6 @@ than silently use wrong exponents.
 schedule, which is why the matched-compute claim is structural rather than a
 matter of careful configuration. `UniformSchedule.is_uniform` is what the code
 branches on.
-
-**Old checkpoints still load.** The research code used a `sam:` config block with
-`mode: off | sfd`. `utils/config.py` translates it, so a role-aware checkpoint
-never silently rebuilds as a uniform one. One legacy setting is rejected rather
-than translated: `role_source: token` selected an earlier prototype that assigned
-roles by token id, which is a different taxonomy from the paper's four motif roles
-and is not implemented here.
 
 **`inverse_exposure_weighting` is switched off under a uniform schedule.** Eq. 4
 divides each token's loss by its *instantaneous* masking probability
