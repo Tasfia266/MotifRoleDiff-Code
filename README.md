@@ -9,13 +9,6 @@ each structural token role is to denoise and how much damage an error on it does
 to the decoded molecule, then reallocates a **fixed** masking budget across roles
 so the high-criticality roles are corrupted less.
 
-Nothing else changes: same architecture, same parameter count, same optimizer,
-same training budget, same lossless decoder. Setting every role's exponent to 1
-recovers uniform MDLM exactly, so the baseline and the method share one code path.
-
-> **Status:** this code accompanies a paper currently under review. See
-> [Reproducing the paper](#reproducing-the-paper) for what is and is not included.
-
 ---
 
 ## The idea in one picture
