@@ -1,23 +1,15 @@
 """Generate molecules from a trained checkpoint.
 
-The checkpoint may be a local file or a model name in a Hugging Face repo, in
-which case it and its tokenizer stats are downloaded and cached.
+Example::
 
-Examples::
-
-    # local checkpoint
     python -m motifrole_diff.cli.sample --ckpt checkpoints/qm9_motifrole/last.ckpt \\
         --tokenized data/qm9_tokens.pt --dataset qm9 --n 1000 --out smiles.txt
-
-    # from a Hugging Face repo
-    export MOTIFROLE_HF_REPO=your-user/motifrole-diff
-    python -m motifrole_diff.cli.sample --model qm9_motifrole --n 100
 
 Sampler choice matters for interpretation:
 
 ``role_aware``  Algorithm S1, carrying the derived schedule into the reverse
-                process. The default, and the sampler used for every number in
-                the paper. Needs a corpus with a token-role prior.
+                process. The default, and the protocol behind the paper's
+                headline results. Needs a corpus with a token-role prior.
 ``confidence``  the schedule-agnostic MDLM sampler. Ignores ``gamma``, so it
                 isolates what training-time corruption alone contributed.
 ``ancestral``   the exact ancestral sampler, as a reference.
@@ -47,12 +39,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    source = ap.add_argument_group("checkpoint source (give --ckpt or --model)")
-    source.add_argument("--ckpt", help="path to a local .ckpt")
-    source.add_argument("--tokenized", help="tokenized .pt matching --ckpt")
-    source.add_argument("--model", help="model name in the Hugging Face repo")
-    source.add_argument("--repo", help="HF repo id (default: $MOTIFROLE_HF_REPO)")
-    source.add_argument("--list", action="store_true", help="list HF models and exit")
+    ap.add_argument("--ckpt", required=True, help="path to a trained .ckpt")
+    ap.add_argument("--tokenized", help="tokenized .pt matching --ckpt")
 
     ap.add_argument("--dataset", choices=sorted(ATOM_DECODERS), default="qm9")
     ap.add_argument("--n", type=int, default=100, help="molecules to generate")
@@ -81,34 +69,18 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> None:
     args = build_parser().parse_args()
 
-    if args.list:
-        from motifrole_diff.hub import list_pretrained
+    import torch
 
-        print("\n".join(list_pretrained(args.repo)))
-        return
+    from motifrole_diff.utils.checkpoints import load_model
 
-    if args.model:
-        from motifrole_diff.hub import dataset_family, from_pretrained
-
-        dataset = args.dataset if args.dataset else dataset_family(args.model)
-        model = from_pretrained(
-            args.model, repo_id=args.repo, use_ema=not args.no_ema, device=args.device
-        )
-    elif args.ckpt:
-        import torch
-
-        from motifrole_diff.utils.checkpoints import load_model
-
-        device = args.device or ("cuda" if torch.cuda.is_available() else "cpu")
-        dataset = args.dataset
-        model = load_model(
-            args.ckpt,
-            use_ema=not args.no_ema,
-            device=device,
-            tokenized_pt_path=args.tokenized,
-        )
-    else:
-        sys.exit("give either --ckpt (with --tokenized) or --model; see --help")
+    device = args.device or ("cuda" if torch.cuda.is_available() else "cpu")
+    dataset = args.dataset
+    model = load_model(
+        args.ckpt,
+        use_ema=not args.no_ema,
+        device=device,
+        tokenized_pt_path=args.tokenized,
+    )
 
     atom_decoder = ATOM_DECODERS[dataset]
     masked_length = args.masked_length or DEFAULT_MASKED_LENGTH[dataset]

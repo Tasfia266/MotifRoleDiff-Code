@@ -1,0 +1,40 @@
+# Component ablation on QM9, role-aware-sampler rows (paper Table 6).
+#
+#   python -m motifrole_diff.cli.evaluate \
+#       --config eval_configs/ablation_qm9_sampler.yaml \
+#       --out results/qm9_ablation_sampler.csv
+#
+# The same two checkpoints as rows 4 and 6 of eval_configs/ablation_qm9.yaml,
+# scored under the role-aware sampler instead of the standard one. What the pair
+# of files isolates is the sampler itself: nothing about the checkpoints differs.
+#
+#   role_aware_sampler   role-aware corruption, weighting off, role-aware sampler
+#                        -> Table 6 row 5, "Role-Aware +Sampler"
+#   motifrole_diff       role-aware corruption, weighting on, role-aware sampler
+#                        -> Table 6 row 7, the full framework
+#
+# Role-aware sampling needs P(role | token id), which scripts/tokenize_dataset.py
+# stores in the tokenized corpus; a corpus without it raises rather than sampling
+# with the wrong exponents.
+dataset: qm9
+tokenized_pt_path: data/qm9_tokens.pt
+data_root: data/raw
+
+num_samples: 5000
+masked_length: 32
+chunk_size: 500
+num_steps: 128
+
+# Algorithm S1. `randomness` is deliberately unset: it is a confidence-sampler
+# option and the role-aware sampler rejects it.
+sampler: role_aware
+temperature: 0.8
+
+use_ema: true
+seeds: [0, 1, 2, 3, 4]
+
+conditions:
+  - label: role_aware_sampler
+    ckpt: checkpoints/qm9_rolearw_only/last.ckpt
+  - label: motifrole_diff
+    ckpt: checkpoints/qm9_motifrole/last.ckpt

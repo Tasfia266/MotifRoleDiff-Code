@@ -9,8 +9,10 @@ This package holds the method itself:
 * :mod:`.model` -- the Lightning module wiring it to an MDLM backbone.
 * :mod:`.sampling` -- the reverse process, including the role-aware sampler of
   Algorithm S1.
-* :mod:`.role_controls` -- the role-scrambling controls that test whether the
-  gain comes from meaningful roles or from mere non-uniformity.
+* :mod:`.role_controls` -- the role-scrambling controls of Table S3, which test
+  whether the gain comes from meaningful roles or from mere non-uniformity.
+* :mod:`.allocation_controls` -- the rate-level controls of Table S3, plus the
+  budget accounting that makes "same masking budget" a measured claim.
 
 Names are resolved lazily (PEP 562): ``risk_allocation`` can be imported and
 exercised without torch installed.
@@ -39,6 +41,12 @@ _EXPORTS: dict[str, str] = {
     "ConfidenceSampler": "motifrole_diff.diffusion.sampling",
     "RoleAwareConfidenceSampler": "motifrole_diff.diffusion.sampling",
     "scramble_roles": "motifrole_diff.diffusion.role_controls",
+    "role_histogram": "motifrole_diff.diffusion.role_controls",
+    "build_allocation": "motifrole_diff.diffusion.allocation_controls",
+    "random_allocation": "motifrole_diff.diffusion.allocation_controls",
+    "reversed_criticality": "motifrole_diff.diffusion.allocation_controls",
+    "realized_budget": "motifrole_diff.diffusion.allocation_controls",
+    "budget_report": "motifrole_diff.diffusion.allocation_controls",
 }
 
 __all__ = sorted(_EXPORTS)

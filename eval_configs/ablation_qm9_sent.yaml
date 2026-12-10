@@ -1,0 +1,38 @@
+# Component ablation on QM9, the plain-SENT reference row (paper Table 6, row 1).
+#
+#   python -m scripts.tokenize_dataset --dataset qm9 --plain-sent \
+#       --out data/qm9_sent_tokens.pt
+#   python -m motifrole_diff.cli.evaluate \
+#       --config eval_configs/ablation_qm9_sent.yaml \
+#       --out results/qm9_ablation_sent.csv
+#
+# `SENT+Uniform` is the only row of Table 6 that does not use mSENT, so it needs
+# its own corpus: plain SENT emits no motif-aware traversal and its vocabulary
+# differs from the mSENT one every other row shares. That is why it lives in a
+# separate file rather than as one more condition alongside the others --
+# `tokenized_pt_path` is a single top-level key.
+#
+# It is comparable to the other rows in the sense Table 6 uses: matched
+# architecture, optimizer and training budget, differing in the serialization.
+# The gap between this row and `mSENT+Uniform` is what motif-aware serialization
+# contributes before any role-aware corruption is applied at all.
+dataset: qm9
+tokenized_pt_path: data/qm9_sent_tokens.pt
+data_root: data/raw
+
+num_samples: 5000
+masked_length: 32
+chunk_size: 500
+num_steps: 128
+
+# Standard sampler, as for the other uniform rows.
+sampler: confidence
+temperature: 0.8
+randomness: 0.5
+
+use_ema: true
+seeds: [0, 1, 2, 3, 4]
+
+conditions:
+  - label: sent_uniform
+    ckpt: checkpoints/qm9_sent_uniform/last.ckpt

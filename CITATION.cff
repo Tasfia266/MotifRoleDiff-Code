@@ -1,0 +1,34 @@
+cff-version: 1.2.0
+title: "MotifRole-Diff"
+message: "If you use this software, please cite the paper below."
+type: software
+license: MIT
+authors:
+  - family-names: Ornee
+    given-names: "Tasfia Nuzhat"
+    affiliation: "University of Central Florida"
+  - family-names: Hossain
+    given-names: Elias
+    affiliation: "University of Central Florida"
+  - family-names: Garibay
+    given-names: Ivan
+    affiliation: "University of Central Florida"
+  - family-names: Yousefi
+    given-names: Niloofar
+    affiliation: "University of Central Florida"
+preferred-citation:
+  type: conference-paper
+  title: "MotifRole-Diff: Risk-Optimal Role-Aware Corruption for Masked Molecular Graph Diffusion"
+  authors:
+    - family-names: Ornee
+      given-names: "Tasfia Nuzhat"
+    - family-names: Hossain
+      given-names: Elias
+    - family-names: Garibay
+      given-names: Ivan
+    - family-names: Yousefi
+      given-names: Niloofar
+  collection-title: "Proceedings of the AAAI Conference on Artificial Intelligence"
+  conference:
+    name: "AAAI Conference on Artificial Intelligence"
+  year: 2026

@@ -1,4 +1,4 @@
-"""Compare mSENT against plain SENT on motif locality (RQ4, Table S9, Figure 3).
+"""Compare mSENT against plain SENT on motif locality (RQ4, Table S6, Figure 3).
 
 For each molecule the atoms are partitioned into motifs once, then the *same*
 graph is serialized twice -- once with the motif-aware traversal and once with the
@@ -10,7 +10,7 @@ the traversal order, which is the only thing mSENT changes.
 
 Example::
 
-    python -m scripts.motif_locality_report --dataset qm9 --data-root data/raw \\
+    python -m scripts.evaluate_motif_locality --dataset qm9 --data-root data/raw \\
         --num-molecules 5000 --out results/motif_locality.csv
 """
 from __future__ import annotations

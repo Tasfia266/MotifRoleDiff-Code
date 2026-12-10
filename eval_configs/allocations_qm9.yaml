@@ -1,0 +1,67 @@
+# Alternative corruption allocations on QM9 (paper Table S3).
+#
+#   python -m motifrole_diff.cli.evaluate --config eval_configs/allocations_qm9.yaml \
+#       --out results/qm9_allocations.csv
+#
+# The question behind this table is whether MotifRole-Diff's gain comes from
+# structural criticality or merely from corrupting some roles more than others.
+# Each row keeps the masking budget and changes one thing about the allocation:
+#
+#   random         the measured criticalities, reassigned to roles at random, so
+#                  the rates are the right size on the wrong roles
+#   per_mol        role labels shuffled within each molecule; every molecule's
+#                  role counts survive, token-to-role alignment does not
+#   global_shuffle role labels shuffled across the corpus; the exact global role
+#                  histogram survives
+#   reversed       the criticality ranking flipped before solving, so the
+#                  allocation runs in the opposite direction
+#   role_aware     the derived schedule itself, i.e. the reference row
+#
+# Matched conditions, as the supplement states for this table: one tokenizer
+# (mSENT), one architecture, one training budget, one optimizer, inverse-exposure
+# weighting OFF throughout, and the standard confidence sampler for every row.
+# `role_aware` here is forward role-aware corruption ALONE -- the
+# `Role-Aware Corrup.` row of Table 6, not the full MotifRole-Diff framework,
+# which also enables weighting and the role-aware sampler.
+#
+# Producing the checkpoints
+# -------------------------
+# The two rate-level rows need their own gamma blocks, derived from the measured
+# criticalities with motifrole_diff.diffusion.allocation_controls. The two
+# shuffle rows reuse the derived schedule and set data.role_scramble instead.
+# See docs/EXPERIMENTS.md for the exact command behind each row, and verify the
+# budget of each with:
+#
+#   python -m scripts.verify_masking_budget --config <config> --tokenized data/qm9_tokens.pt
+#
+dataset: qm9
+tokenized_pt_path: data/qm9_tokens.pt
+data_root: data/raw
+
+num_samples: 5000
+masked_length: 32
+chunk_size: 500
+num_steps: 128
+
+# The standard sampler, held fixed across every row of this table so that what
+# is compared is the training-time allocation alone. This differs on purpose
+# from eval_configs/qm9.yaml, whose protocol is the role-aware sampler.
+sampler: confidence
+temperature: 0.8
+randomness: 0.5
+
+fcd_reference_n: 10000
+use_ema: true
+seeds: [0, 1, 2, 3, 4]
+
+conditions:
+  - label: random_allocation
+    ckpt: checkpoints/qm9_alloc_random/last.ckpt
+  - label: per_molecule_shuffle
+    ckpt: checkpoints/qm9_alloc_per_mol/last.ckpt
+  - label: global_role_shuffle
+    ckpt: checkpoints/qm9_alloc_global/last.ckpt
+  - label: reversed_criticality
+    ckpt: checkpoints/qm9_alloc_reversed/last.ckpt
+  - label: role_aware_corruption
+    ckpt: checkpoints/qm9_rolearw_only/last.ckpt

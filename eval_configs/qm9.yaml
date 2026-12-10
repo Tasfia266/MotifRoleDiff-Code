@@ -1,4 +1,4 @@
-# Evaluation config for QM9 (paper Table 3, Table S1, Figure 2).
+# Evaluation config for QM9 (paper Table 4, Tables S1-S2, Figure 2).
 #
 # Run:
 #   python -m motifrole_diff.cli.evaluate --config eval_configs/qm9.yaml \

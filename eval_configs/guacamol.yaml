@@ -1,0 +1,29 @@
+# Evaluation config for GuacaMol (paper Table 3, Table S1).
+#
+#   python -m motifrole_diff.cli.evaluate --config eval_configs/guacamol.yaml \
+#       --out results/guacamol.csv
+#
+# GuacaMol is the transferability check. Only validity, uniqueness, atom
+# stability and QED are reported on it, so `data_root` is left unset: without it
+# the novelty and FCD columns come back as nan rather than being computed
+# against a reference this benchmark is not scored on in the paper.
+#
+# The corpus is the 100k subset, tokenized with
+#   python -m scripts.tokenize_dataset --dataset guacamol --limit 100000
+dataset: guacamol
+tokenized_pt_path: data/guacamol_tokens.pt
+
+num_samples: 5000
+masked_length: 64
+chunk_size: 500
+num_steps: 128
+sampler: role_aware          # Algorithm S1, as in the paper; see qm9.yaml
+temperature: 0.8            # `randomness` is confidence-sampler only; see qm9.yaml
+use_ema: true
+seeds: [0, 1, 2, 3, 4]
+
+conditions:
+  - label: uniform
+    ckpt: checkpoints/guacamol_uniform/last.ckpt
+  - label: motifrole
+    ckpt: checkpoints/guacamol_motifrole/last.ckpt

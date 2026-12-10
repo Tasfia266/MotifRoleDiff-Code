@@ -366,7 +366,7 @@ def eta_sweep(
 ) -> list[dict]:
     """Re-derive the schedule across ``eta`` without re-measuring anything.
 
-    Reproduces Supplementary Table S5: ``eta`` sets the *magnitude* of the
+    Reproduces Table S4: ``eta`` sets the *magnitude* of the
     reallocation, never its direction, and ``eta = 0`` returns uniform MDLM.
     """
     rows = []

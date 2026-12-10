@@ -1,4 +1,4 @@
-"""Motif-locality metrics for a serialization (paper Eqs. S2-S9, Table S9).
+"""Motif-locality metrics for a serialization (paper Eqs. S2-S9, Table S6).
 
 These answer RQ4: does the motif-aware traversal keep motif-coherent
 substructures contiguous in the token stream? They are properties of the
@@ -33,7 +33,7 @@ from __future__ import annotations
 from collections import Counter
 from typing import Mapping, Sequence
 
-#: Metric name -> True when a larger value is better. Mirrors Table S9's arrows.
+#: Metric name -> True when a larger value is better. Mirrors Table S6's arrows.
 HIGHER_IS_BETTER: dict[str, bool] = {
     "mean_motif_span": False,
     "compactness": True,
@@ -45,7 +45,7 @@ HIGHER_IS_BETTER: dict[str, bool] = {
     "fragmentation": False,
 }
 
-#: Metric name -> the label used in Table S9.
+#: Metric name -> the label used in Table S6.
 TABLE_S9_LABELS: dict[str, str] = {
     "mean_motif_span": "Mean motif span",
     "compactness": "Compactness",
@@ -193,7 +193,7 @@ def relative_improvement(baseline: float, candidate: float, higher_is_better: bo
 def comparison_table(
     sent_metrics: Mapping[str, float], msent_metrics: Mapping[str, float]
 ) -> list[dict]:
-    """Build the rows of Table S9: SENT vs mSENT with relative gains.
+    """Build the rows of Table S6: SENT vs mSENT with relative gains.
 
     Returns:
         One row per metric, ordered as in the paper, each with the label, both

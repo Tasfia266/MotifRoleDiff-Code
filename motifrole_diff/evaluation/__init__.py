@@ -3,7 +3,7 @@
 * :mod:`.metrics` -- validity, uniqueness, novelty, stability, QED, FCD (RQ3).
 * :mod:`.role_diagnostics` -- role difficulty ``D_r`` and impact ``I_r``, the two
   measurements the schedule is derived from (RQ1).
-* :mod:`.motif_locality` -- the eight serialization metrics of Table S9 (RQ4).
+* :mod:`.motif_locality` -- the eight serialization metrics of Table S6 (RQ4).
 """
 from __future__ import annotations
 

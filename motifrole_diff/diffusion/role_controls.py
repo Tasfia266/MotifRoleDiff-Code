@@ -1,26 +1,48 @@
-"""Role-destruction controls: is the gain from *meaningful* roles, or just non-uniformity?
+"""Role-scrambling controls: is the gain from *meaningful* roles, or just non-uniformity?
 
 A non-uniform masking schedule could help for a trivial reason -- some tokens
 simply benefit from being masked more or less, regardless of what the roles mean.
 These controls separate the two explanations. Each one retrains with the **same**
-risk-optimal ``gamma`` vector and the **same** global masking budget, but scrambles
-which tokens carry which role label:
+risk-optimal ``gamma`` vector, but scrambles which tokens carry which role label:
 
 ``none``             correct roles; standard MotifRole-Diff.
-``global_permute``   one fixed permutation of the content roles, applied
-                     everywhere. The rate multiset is unchanged; only the
-                     role-to-rate assignment is wrong.
 ``per_mol_shuffle``  permute role labels within each molecule. Preserves every
                      molecule's role counts, destroys token-to-role alignment.
+                     This is the ``Per-molecule shuffle`` row of Table S3.
 ``global_shuffle``   shuffle all real-token labels across the whole corpus.
                      Preserves the exact global role histogram, and hence the
-                     masking budget, while assigning labels at random.
+                     masking budget, while assigning labels at random. This is
+                     the ``Global role shuffle`` row of Table S3.
+``global_permute``   one fixed permutation of the content-role *identities*,
+                     applied everywhere. A diagnostic rather than a Table S3 row;
+                     see the warning below.
 
 If the improvement survives scrambling, it was never about roles. If it collapses,
 the alignment between structural function and corruption rate is what mattered.
 
 All transforms are deterministic given ``seed`` and touch only real tokens;
-padding keeps the ``SPECIAL`` role so the budget accounting stays exact.
+padding keeps the ``SPECIAL`` role so it never enters the role histogram.
+
+Budget preservation
+-------------------
+``per_mol_shuffle`` and ``global_shuffle`` relabel tokens without creating or
+destroying any, so the global role histogram -- and therefore the
+frequency-weighted masking budget -- is preserved exactly. That is what makes
+them matched controls, and :func:`role_histogram` is the check.
+
+``global_permute`` is different. It renames role *identities*, so role ``a``'s
+frequency now pairs with role ``b``'s exponent. The multiset of exponents
+survives but the budget ``sum_r pi_r rho(gamma_r)`` moves whenever the permuted
+roles differ in frequency. Measure it with
+:func:`motifrole_diff.diffusion.allocation_controls.realized_budget` on the
+post-transform histogram before comparing such a run against anything. For a
+rate-level control that *is* budget-preserving, use
+:func:`motifrole_diff.diffusion.allocation_controls.random_allocation`, which
+permutes criticalities and re-solves Eq. 9 so the budget constraint binds again.
+
+The rate-level rows of Table S3 -- ``Random allocation`` and
+``Reversed criticality`` -- do not relabel tokens at all and live in
+:mod:`motifrole_diff.diffusion.allocation_controls`.
 """
 from __future__ import annotations
 
@@ -71,10 +93,16 @@ def scramble_roles(
         return torch.where(real, mapping[roles], roles)
 
     if mode == "per_mol_shuffle":
-        # Sort real positions by a random key; padding keys are forced to the end
-        # so padded positions keep their SPECIAL label and stay in place.
-        key = torch.rand(roles.shape, generator=generator).masked_fill(~real, 2.0)
-        return torch.gather(roles, 1, key.argsort(dim=1))
+        # Permute the real labels of each row among themselves. Rather than
+        # gathering into positions 0..n-1 -- which is only correct when padding
+        # is a right-hand suffix -- read real positions in a random order and
+        # write them back to the real positions in index order. Padding maps to
+        # padding under both orderings, so it keeps its SPECIAL label in place
+        # whatever the layout.
+        is_pad = (~real).to(torch.float32)
+        src = (is_pad * 2.0 + torch.rand(roles.shape, generator=generator)).argsort(dim=1)
+        dst = is_pad.argsort(dim=1, stable=True)
+        return roles.scatter(1, dst, roles.gather(1, src))
 
     if mode == "global_shuffle":
         values = roles[real]

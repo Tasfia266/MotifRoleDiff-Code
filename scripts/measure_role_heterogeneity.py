@@ -1,27 +1,27 @@
-"""Role-wise reconstruction and perturbation impact (RQ1; Tables 2, S2, S3).
+"""Role-wise reconstruction and perturbation impact (RQ1; Table 2).
 
 Two reports, both read-only -- no training, no sampling:
 
 ``--difficulty``
     per-role denoising NLL and top-1 error under **uniform** evaluation masking,
     for one or more checkpoints. Uniform masking regardless of how each model was
-    trained, so every condition faces the same task. This is Table 2 (QM9, MOSES)
-    and Table S3 (GuacaMol).
+    trained, so every condition faces the same task. This is Table 2, which
+    covers QM9, MOSES and GuacaMol.
 
 ``--impact``
     per-role graph-level damage from corrupting a single token, with 95%
     confidence intervals and a breakdown into invalid vs disconnected outcomes.
-    This is Table S2.
+    These are the impact figures reported in RQ1 of the main paper.
 
 Examples::
 
-    python -m scripts.role_report --difficulty \\
+    python -m scripts.measure_role_heterogeneity --difficulty \\
         --tokenized data/qm9_tokens.pt --dataset qm9 \\
         --ckpt uniform=checkpoints/qm9_uniform/last.ckpt \\
         --ckpt motifrole=checkpoints/qm9_motifrole/last.ckpt \\
         --out results/qm9_role_difficulty.csv
 
-    python -m scripts.role_report --impact \\
+    python -m scripts.measure_role_heterogeneity --impact \\
         --tokenized data/qm9_tokens.pt --dataset qm9 \\
         --ckpt uniform=checkpoints/qm9_uniform/last.ckpt \\
         --out results/qm9_role_impact.csv
@@ -40,7 +40,7 @@ from motifrole_diff.evaluation.role_diagnostics import (
     measure_role_difficulty,
     measure_role_impact,
 )
-from motifrole_diff.tokenizer.roles import MotifRole, ROLE_NAMES
+from motifrole_diff.tokenizer.roles import ROLE_NAMES
 from motifrole_diff.utils.checkpoints import load_model
 from motifrole_diff.utils.seeding import seed_everything
 

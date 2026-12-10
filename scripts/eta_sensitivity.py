@@ -1,4 +1,4 @@
-"""Sensitivity of the derived schedule to the regularization strength eta (Table S5).
+"""Sensitivity of the derived schedule to the regularization strength eta (Table S4).
 
 ``eta`` is the single free hyperparameter of the derivation. This script re-solves
 Eq. 9 across a range of it from criticalities that were **already measured**, so

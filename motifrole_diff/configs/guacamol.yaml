@@ -1,10 +1,10 @@
-# MotifRole-Diff on GuacaMol, the paper's generalization check.
+# MotifRole-Diff on GuacaMol, the paper's transferability check (Table 3).
 #
-# Reported in the supplement rather than the main results, because only validity,
-# uniqueness, atom stability and QED are computed on it -- the GuacaMol benchmark
-# itself is scored over a different metric set, so it does not support the same
-# kind of comparison as QM9 and MOSES. Its exponents are re-derived from its own
-# measured criticalities, testing that the derivation procedure transfers.
+# Only validity, uniqueness, atom stability and QED are reported on it: novelty
+# and FCD are not computed on this benchmark, so it does not support the full
+# metric comparison that QM9 and MOSES do. Its exponents are re-derived from its
+# own measured criticalities, which is what tests that the derivation procedure
+# transfers rather than a fixed set of rates. Per-seed values: Table S1.
 seed: 42
 
 wandb:
@@ -39,7 +39,7 @@ training:
 
 schedule:
   mode: motif_role
-  # Derived from GuacaMol criticalities at eta = 2.0 (paper Table S5).
+  # Derived from GuacaMol criticalities at eta = 2.0 (paper Table S4).
   gamma:
     special: 1.0
     interior: 1.26

@@ -6,11 +6,13 @@ rather than tuned: no generation metric enters either one, so the effect on
 validity or FCD is a prediction, not a fitted quantity.
 
 difficulty ``D_r``
-    the denoising NLL of role-``r`` tokens under uniform evaluation masking.
-    Produces Table 2 and Table S3.
+    the denoising NLL of role-``r`` tokens under uniform evaluation masking,
+    with top-1 reconstruction error alongside it. Produces Table 2, which covers
+    QM9, MOSES and GuacaMol.
 impact ``I_r``
     ``P(decoded molecule becomes invalid or disconnected | one role-r token is
-    corrupted)``. Produces Table S2.
+    corrupted)``. Reported in RQ1 of the main paper, measured there over 2430
+    QM9 trials per role.
 
 Impact is measured by **single-token** perturbation. Corrupting every token of a
 role saturates -- almost anything breaks the molecule -- and so cannot
@@ -45,7 +47,7 @@ import torch
 import torch.nn.functional as F
 
 from motifrole_diff.evaluation.metrics import graph_to_smiles
-from motifrole_diff.tokenizer.roles import CONTENT_ROLES, ROLE_NAMES, MotifRole
+from motifrole_diff.tokenizer.roles import CONTENT_ROLES, ROLE_NAMES
 
 
 def _is_broken(smiles: Optional[str]) -> bool:
@@ -143,12 +145,12 @@ def measure_role_impact(
     repeats: int = 5,
     with_statistics: bool = True,
 ) -> list[dict]:
-    """Graph-level impact of corrupting a **single** role-``r`` token (Table S2).
+    """Graph-level impact of corrupting a **single** role-``r`` token (RQ1).
 
     The defaults here are not the paper's sample size. ``num_molecules=1000`` and
     ``repeats=5`` give up to 5000 trials per role, minus the molecules skipped
-    for not decoding cleanly; Table S2 reports 2430 trials per role. Expect the
-    impact estimates to agree with the table to within their confidence intervals
+    for not decoding cleanly; the paper reports 2430 trials per role. Expect the
+    impact estimates to agree with the paper to within their confidence intervals
     rather than exactly, and report the ``trials`` field alongside any number
     taken from here.
 

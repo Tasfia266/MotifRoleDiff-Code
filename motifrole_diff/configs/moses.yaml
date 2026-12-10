@@ -37,7 +37,7 @@ training:
 
 schedule:
   mode: motif_role
-  # Derived from MOSES criticalities at eta = 2.0 (paper Table S5, MOSES columns).
+  # Derived from MOSES criticalities at eta = 2.0 (paper Table S4, MOSES columns).
   gamma:
     special: 1.0
     interior: 1.34

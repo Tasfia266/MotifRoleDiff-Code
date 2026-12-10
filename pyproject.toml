@@ -44,15 +44,12 @@ dependencies = [
 metrics = ["fcd-torch>=1.0.7"]
 # Plotting for the schedule and locality figures.
 plots = ["matplotlib>=3.6"]
-# Publishing checkpoints.
-hub = ["huggingface-hub>=0.20"]
 # Experiment tracking.
 tracking = ["wandb>=0.15"]
 dev = ["pytest>=7.0", "ruff>=0.1"]
 all = [
     "fcd-torch>=1.0.7",
     "matplotlib>=3.6",
-    "huggingface-hub>=0.20",
     "wandb>=0.15",
     "pytest>=7.0",
     "ruff>=0.1",

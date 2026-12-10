@@ -1,31 +1,33 @@
-# Ablation config for QM9: what each component contributes, and whether the
-# gain needs *meaningful* roles (paper Table S6, and the RQ3 control).
+# Component ablation on QM9, standard-sampler rows (paper Table 6).
 #
 #   python -m motifrole_diff.cli.evaluate --config eval_configs/ablation_qm9.yaml \
 #       --out results/qm9_ablation.csv
 #
-# Conditions:
-#   sent_uniform      plain SENT serialization, uniform schedule (Table S6 row 1).
-#                     Not listed below, and it cannot be: `tokenized_pt_path` is
-#                     a single top-level key, while this condition needs a corpus
-#                     built with `scripts/tokenize_dataset.py --plain-sent`, whose
-#                     vocabulary differs from the mSENT one the other two share.
-#                     Produce that row with its own config and its own run:
+# Table 6 has seven rows and two sampler settings, and `sampler` below is a
+# protocol key that applies to every condition in the file. The table therefore
+# needs three files, one per (corpus, sampler) combination:
 #
-#                       python -m scripts.tokenize_dataset --dataset qm9 \
-#                           --plain-sent --out data/qm9_sent_tokens.pt
-#                       # then a copy of this file with tokenized_pt_path pointing
-#                       # at it and only the sent_uniform condition listed
+#   ablation_qm9.yaml          rows 2, 3, 4, 6   mSENT corpus, standard sampler
+#   ablation_qm9_sampler.yaml  rows 5, 7         mSENT corpus, role-aware sampler
+#   ablation_qm9_sent.yaml     row 1             plain-SENT corpus, standard sampler
 #
-#                     Rows 2 and 3 below are directly comparable to each other;
-#                     row 1 is comparable to them only in the sense Table S6 uses,
-#                     namely matched architecture and training budget.
-#   msent_uniform     mSENT + uniform schedule: the paper's baseline row.
-#   msent_motifrole   mSENT + the derived role-aware schedule: the full method.
-#   msent_scrambled   same gammas and the same masking budget, but role labels
-#                     shuffled across the corpus. If the gain survives this, it
-#                     was non-uniformity rather than role structure; if it
-#                     collapses, the structure-to-rate alignment is what mattered.
+# Rows 4 and 5 are the same checkpoint under the two samplers, and so are rows
+# 6 and 7, so five checkpoints cover all seven rows. docs/EXPERIMENTS.md gives
+# the training command for each.
+#
+# Rows in this file:
+#   msent_uniform           mSENT, uniform corruption, weighting off.
+#                           The paper's baseline, and the checkpoint the schedule
+#                           derivation is measured on.
+#   uniform_weighting       mSENT, uniform corruption, weighting ON. Eq. 4 is
+#                           role-independent at gamma = 1 but still varies with
+#                           diffusion time, so this is a condition of its own.
+#   role_aware_corruption   mSENT, role-aware corruption, weighting off.
+#                           Also the reference row of Table S3.
+#   role_aware_weighting    mSENT, role-aware corruption, weighting ON.
+#
+# Row 1 is comparable to these only in the sense Table 6 uses -- matched
+# architecture and training budget -- because plain SENT has its own vocabulary.
 dataset: qm9
 tokenized_pt_path: data/qm9_tokens.pt
 data_root: data/raw
@@ -34,15 +36,23 @@ num_samples: 5000
 masked_length: 32
 chunk_size: 500
 num_steps: 128
-sampler: role_aware          # Algorithm S1, as in the paper; see qm9.yaml
-temperature: 0.8            # `randomness` is confidence-sampler only; see qm9.yaml
+
+# The "standard" sampler of Table 6: confidence-based reverse sampling that
+# ignores the corruption schedule, so these rows isolate what training-time
+# corruption and loss weighting contribute on their own.
+sampler: confidence
+temperature: 0.8
+randomness: 0.5
+
 use_ema: true
 seeds: [0, 1, 2, 3, 4]
 
 conditions:
   - label: msent_uniform
     ckpt: checkpoints/qm9_uniform/last.ckpt
-  - label: msent_motifrole
+  - label: uniform_weighting
+    ckpt: checkpoints/qm9_uniform_weighted/last.ckpt
+  - label: role_aware_corruption
+    ckpt: checkpoints/qm9_rolearw_only/last.ckpt
+  - label: role_aware_weighting
     ckpt: checkpoints/qm9_motifrole/last.ckpt
-  - label: msent_scrambled
-    ckpt: checkpoints/qm9_scrambled/last.ckpt

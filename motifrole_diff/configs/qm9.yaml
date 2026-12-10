@@ -44,13 +44,15 @@ schedule:
   # Derived, not tuned. These come from the measured role criticalities via
   #   python -m scripts.derive_schedule --dataset qm9 ...
   # at eta = 2.0 with exponents clipped to [0.25, 4.0]. 'special' is a control
-  # role and stays at 1.0. See paper Fig. 1(b) and Table S5.
+  # role and stays at 1.0. See paper Fig. 1(b) and Table S4.
   gamma:
     special: 1.0
     interior: 1.065
     interface: 0.438     # the hardest, most damaging role -> protected (gamma < 1)
     syntax: 2.367        # easy and low-impact -> absorbs the freed budget
-  # Eq. 4: keeps protected roles from being under-trained. Inert when uniform.
+  # Eq. 4: keeps protected roles from being under-trained. Independent of
+  # schedule.mode -- set it with mode=uniform for the Uniform + Weighting row
+  # of Table 6, and false for the plain uniform baseline.
   inverse_exposure_weighting: true
 
 optim:

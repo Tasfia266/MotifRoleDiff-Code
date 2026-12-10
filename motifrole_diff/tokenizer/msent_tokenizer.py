@@ -307,7 +307,7 @@ class Graph2TrailTokenizer(object):
         """Serialize a graph and report which motif each token belongs to.
 
         This exposes the alignment between the token stream and the motif
-        partition, which the motif-locality metrics of the paper (Table S9) are
+        partition, which the motif-locality metrics of the paper (Table S6) are
         defined over. It does not change the serialization: the returned tokens
         are exactly what ``tokenize`` produces for the same input and RNG state.
 

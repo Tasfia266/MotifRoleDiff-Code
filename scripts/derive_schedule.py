@@ -32,10 +32,17 @@ import os
 import torch
 
 from motifrole_diff.cli.sample import ATOM_DECODERS
+from motifrole_diff.diffusion.allocation_controls import (
+    ALLOCATION_CONTROLS,
+    budget_report,
+    permute_criticalities,
+    reverse_criticalities,
+)
 from motifrole_diff.diffusion.risk_allocation import (
     DEFAULT_ETA,
     DEFAULT_GAMMA_MAX,
     DEFAULT_GAMMA_MIN,
+    derive_gammas,
     derive_schedule_from_measurements,
     rho_of_gamma_loglinear,
 )
@@ -45,7 +52,7 @@ from motifrole_diff.evaluation.role_diagnostics import (
     measure_role_impact,
     role_frequencies,
 )
-from motifrole_diff.tokenizer.roles import CONTENT_ROLES, ROLE_NAMES
+from motifrole_diff.tokenizer.roles import CONTENT_ROLES, ROLE_NAMES, role_id
 from motifrole_diff.utils.checkpoints import load_model
 from motifrole_diff.utils.seeding import seed_everything
 
@@ -65,6 +72,19 @@ def main() -> None:
     ap.add_argument("--gamma-min", type=float, default=DEFAULT_GAMMA_MIN)
     ap.add_argument("--gamma-max", type=float, default=DEFAULT_GAMMA_MAX)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument(
+        "--control", default="none", choices=ALLOCATION_CONTROLS,
+        help=(
+            "derive an alternative allocation from the same measurements "
+            "(paper Table S3): 'random' reassigns the criticalities to roles at "
+            "random, 'reversed' flips the criticality ranking. Both re-solve "
+            "Eq. 9, so they keep the masking budget."
+        ),
+    )
+    ap.add_argument(
+        "--control-seed", type=int, default=0,
+        help="permutation seed for --control random; record it with the run",
+    )
     args = ap.parse_args()
 
     seed_everything(args.seed)
@@ -100,11 +120,12 @@ def main() -> None:
     impact = {row["role_id"]: row["impact"] for row in impact_rows}
     frequencies = role_frequencies(roles, attention)
 
+    rho_bar = rho_of_gamma_loglinear(1.0)
     result = derive_schedule_from_measurements(
         frequencies=frequencies,
         difficulty=difficulty["nll"],
         impact=impact,
-        rho_bar=rho_of_gamma_loglinear(1.0),
+        rho_bar=rho_bar,
         eta=args.eta,
         gamma_min=args.gamma_min,
         gamma_max=args.gamma_max,
@@ -114,9 +135,43 @@ def main() -> None:
     result["top1_error"] = {ROLE_NAMES[r]: difficulty["top1_error"][r] for r in difficulty["top1_error"]}
     result["impact_detail"] = impact_rows
 
+    # An alternative allocation (Table S3) is derived from the *same* measured
+    # criticalities, so it is a transform applied after the measurement rather
+    # than a different experiment. Re-solving Eq. 9 keeps it on budget.
+    criticalities = {role_id(name): c for name, c in result["criticality"].items()}
+    if args.control != "none":
+        transformed = (
+            reverse_criticalities(criticalities) if args.control == "reversed"
+            else permute_criticalities(criticalities, seed=args.control_seed)
+        )
+        control_gammas = derive_gammas(
+            {role_id(n): frequencies[role_id(n)] for n in result["pi"]},
+            transformed, rho_bar=rho_bar, eta=args.eta,
+            gamma_min=args.gamma_min, gamma_max=args.gamma_max,
+        )
+        result["control"] = args.control
+        result["control_seed"] = args.control_seed
+        result["measured_gamma"] = result["gamma"]
+        result["gamma"] = {
+            "special": 1.0,
+            **{ROLE_NAMES[r]: round(g, 3) for r, g in control_gammas.items()},
+        }
+
+    result["budget"] = budget_report(
+        {role_id(n): frequencies[role_id(n)] for n in result["pi"]},
+        criticalities, control=args.control, seed=args.control_seed,
+        rho_bar=rho_bar, eta=args.eta,
+        gamma_min=args.gamma_min, gamma_max=args.gamma_max,
+    )["budget"]
+
     # ---------------------------------------------------------------- report
+    control_note = "" if args.control == "none" else (
+        f", control={args.control}"
+        + (f" seed={args.control_seed}" if args.control == "random" else "")
+    )
     print(
-        f"\n=== {args.dataset}  (eta={args.eta}, budget rho_bar={result['rho_bar']:.3f}) ==="
+        f"\n=== {args.dataset}  (eta={args.eta}, "
+        f"budget rho_bar={result['rho_bar']:.3f}{control_note}) ==="
     )
     header = f"{'role':<11}{'pi':>8}{'D_r':>9}{'I_r':>8}{'C_r':>8}{'rho*':>8}{'gamma':>8}"
     print(header)
@@ -130,11 +185,20 @@ def main() -> None:
         )
 
     protected = [n for n, g in result["gamma"].items() if g < 1.0 and n != "special"]
+    print(f"\nprotected (gamma < 1): {', '.join(protected) or 'none'}")
+
+    # The budget is the claim that makes any two of these schedules comparable,
+    # so report what each stage of the pipeline actually realizes. Solving meets
+    # the target exactly; clipping and rounding are the two steps that can move it.
+    budget = result["budget"]
     print(
-        f"\nprotected (gamma < 1): {', '.join(protected) or 'none'}"
-        "\npaste into a config as:\n"
-        "schedule:\n  gamma:"
+        f"\nmasking budget   target {result['rho_bar']:.4f}"
+        f"   solved {budget['raw']:.4f}"
+        f"   after clip {budget['clipped']:.4f}"
+        f"   as written {budget['rounded']:.4f}"
     )
+
+    print("\npaste into a config as:\nschedule:\n  gamma:")
     for name, gamma in result["gamma"].items():
         print(f"    {name}: {gamma}")
 

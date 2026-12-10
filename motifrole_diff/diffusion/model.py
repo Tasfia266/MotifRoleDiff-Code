@@ -84,13 +84,14 @@ class MotifRoleDiffusionModule(L.LightningModule):
         # instantaneous masking probability. The weight depends on role *and*
         # time, so it is computed inside the loss rather than cached.
         #
-        # It is switched off under a uniform schedule even when the config asks
-        # for it. At gamma == 1 every role shares one alpha_t, so the weight
-        # carries no role information and only rescales each timestep; leaving it
-        # off keeps the baseline exactly standard MDLM, which is what Table S6
-        # row 2 ("Uniform, reweighting Off") reports.
-        self.inverse_exposure_weighting = (
-            schedule_cfg.inverse_exposure_weighting and not self.schedule.is_uniform
+        # The corruption schedule and this weighting are independent switches.
+        # Under uniform corruption every role shares one alpha_t, so the weight
+        # is role-independent -- but it still varies with t, so it reshapes how
+        # much each diffusion time contributes to the objective. That is the
+        # "Uniform + Weighting" condition of Table 6, which is why the flag is
+        # honoured exactly as configured and is never inferred from the schedule.
+        self.inverse_exposure_weighting = bool(
+            schedule_cfg.inverse_exposure_weighting
         )
         self.inverse_exposure_eps = INVERSE_EXPOSURE_EPS
 
@@ -224,7 +225,3 @@ class MotifRoleDiffusionModule(L.LightningModule):
             "has_token_role_prior": self.token_role_prior is not None,
             "params": sum(p.numel() for p in self.backbone.parameters()),
         }
-
-
-#: Name used by the original research code and by older checkpoints.
-ScaffoldFirstModule = MotifRoleDiffusionModule

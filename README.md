@@ -9,6 +9,13 @@ each structural token role is to denoise and how much damage an error on it does
 to the decoded molecule, then reallocates a **fixed** masking budget across roles
 so the high-criticality roles are corrupted less.
 
+> Tasfia Nuzhat Ornee, Elias Hossain, Ivan Garibay, Niloofar Yousefi —
+> University of Central Florida
+>
+> Table and equation numbers throughout refer to the paper; an `S` prefix means
+> the supplement. See [`docs/EXPERIMENTS.md`](docs/EXPERIMENTS.md) for the command
+> behind each reported condition.
+
 ---
 
 ## The idea in one picture
@@ -62,16 +69,20 @@ motifrole_diff/
 │   ├── corruption.py        forward process + reweighted loss  (Eqs. 1, 3, 4)
 │   ├── model.py             the Lightning module
 │   ├── sampling.py          reverse processes, incl. Algorithm S1
-│   └── role_controls.py     role-scrambling controls
+│   ├── role_controls.py     role-scrambling controls      (Table S3)
+│   └── allocation_controls.py  rate-level controls + budget accounting (Table S3)
 ├── data/               datasets, tokenized corpora, RDKit helpers
 ├── evaluation/         generation metrics, role diagnostics, motif locality
 ├── utils/              config translation, EMA, seeding, checkpoints
 ├── cli/                train / sample / evaluate
 └── configs/            qm9.yaml, moses.yaml, guacamol.yaml
 
-scripts/                tokenization, schedule derivation, report generation
+scripts/                tokenization, schedule derivation, measurement reports
 eval_configs/           which checkpoints to compare, and under what protocol
-tests/                  76 tests; none need a GPU, a dataset or a checkpoint
+docs/EXPERIMENTS.md     paper → code map, every reported condition, every command
+tests/                  213 tests; none need a GPU, a dataset or a checkpoint
+LICENSE                 MIT
+CITATION.cff            machine-readable citation metadata
 ```
 
 ---
@@ -148,17 +159,24 @@ from motifrole_diff.diffusion.risk_allocation import derive_schedule_from_measur
 
 result = derive_schedule_from_measurements(
     # Role ids 1, 2, 3 = interior, interface, syntax.
-    # Difficulty and impact are the paper's QM9 values (Table 2, Table S2).
-    # The frequencies are illustrative, not measured: the paper does not report
-    # per-role token shares. Use scripts/derive_schedule.py on a real corpus to
-    # get them, and expect gamma to shift somewhat if your shares differ.
     frequencies={1: 0.45, 2: 0.20, 3: 0.35},
-    difficulty={1: 0.261, 2: 0.497, 3: 0.120},
-    impact={1: 0.620, 2: 0.759, 3: 0.566},
+    difficulty={1: 0.23, 2: 0.35, 3: 0.11},    # probe NLL, Fig. 1a (2 d.p.)
+    impact={1: 0.620, 2: 0.759, 3: 0.566},     # perturbation impact, RQ1
     eta=2.0,
 )
-print(result["gamma"])
+print(result["criticality"])  # interface most critical, syntax least
+print(result["gamma"])        # interface protected, syntax corrupted more
 ```
+
+This is a worked example of the derivation, not a reproduction of the shipped
+exponents. Two of its inputs are stand-ins: the role frequencies are illustrative,
+since the paper reports no per-role token shares, and the difficulty and impact
+figures are the rounded ones from the paper's text rather than the full-precision
+measurements the schedule was solved from. It reproduces the *structure* of the
+result — the criticality ordering interface > interior > syntax, and an allocation
+that protects interface and corrupts syntax more — rather than the exact rates.
+To obtain rates for a corpus of your own, measure them with
+`scripts/derive_schedule.py`, which is the path the configs' exponents came from.
 
 ---
 
@@ -166,21 +184,35 @@ print(result["gamma"])
 
 | Paper item | Command |
 |------------|---------|
-| Table 2, S3 — role-wise reconstruction | `python -m scripts.role_report --difficulty ...` |
-| Table S2 — perturbation impact | `python -m scripts.role_report --impact ...` |
-| Fig. 1b — derived rates | `python -m scripts.derive_schedule ...` |
-| Table S5 — η sensitivity | `python -m scripts.eta_sensitivity ...` |
-| Tables 3, 4, S1, S4, S7; Fig. 2 | `python -m motifrole_diff.cli.evaluate ...` |
-| Table S6 — component ablation | `--config eval_configs/ablation_qm9.yaml` |
-| Table S9, Fig. 3 — motif locality | `python -m scripts.motif_locality_report ...` |
+| Table 2 — role-wise reconstruction, all three datasets | `python -m scripts.measure_role_heterogeneity --difficulty ...` |
+| RQ1 — single-token perturbation impact | `python -m scripts.measure_role_heterogeneity --impact ...` |
+| Fig. 1 — measured difficulty and derived rates | `python -m scripts.derive_schedule ...` |
+| Table S4 — η sensitivity | `python -m scripts.eta_sensitivity ...` |
+| Table 3 — GuacaMol generation quality | `--config eval_configs/guacamol.yaml` |
+| Table 4 — QM9 generation quality | `--config eval_configs/qm9.yaml` |
+| Table 5 — MOSES generation quality | `--config eval_configs/moses.yaml` |
+| Tables S1, S2; Fig. 2 — per-seed values | the same three configs; the CSV carries every seed |
+| Table 6 — component ablation | `--config eval_configs/ablation_qm9.yaml` |
+| Table S3 — alternative allocations | `--config eval_configs/allocations_qm9.yaml` |
+| Table S6, Fig. 3 — motif locality | `python -m scripts.evaluate_motif_locality ...` |
+| Masking budget of any schedule | `python -m scripts.verify_masking_budget ...` |
+
+The `--config` rows are all `python -m motifrole_diff.cli.evaluate`.
+[`docs/EXPERIMENTS.md`](docs/EXPERIMENTS.md) gives the full argument lists and the
+three-file split behind Table 6.
+
+Published-baseline numbers (DiGress, SENT-AR, VAE, JT-VAE, GraphINVENT) are quoted
+from their papers and are not recomputed here. Trained checkpoints and tokenized
+corpora are not shipped; everything is reproducible from the commands above.
 
 ### Which sampler to use
 
 This matters for interpreting results:
 
 - **`role_aware`** (default) — Algorithm S1, carrying the derived schedule into
-  the reverse process as well as training. **Every number reported in the paper
-  uses this**: the schedule is used end-to-end.
+  the reverse process as well as training, so the schedule is used end-to-end.
+  **This is the protocol behind the headline results**: Tables 3, 4 and 5,
+  Figure 2, and the `MotifRole-Diff` and `Role-Aware +Sampler` rows of Table 6.
 
   The comparison is still matched, because the sampler reads only the schedule
   its own checkpoint was trained with. Under the uniform baseline all roles share
@@ -198,10 +230,10 @@ This matters for interpreting results:
   across the reverse steps. Variation across seeds comes from the reveal draw
   (S1 line 18), not from the ranking.
 - **`confidence`** — the standard MDLM confidence sampler, which ignores `γ`
-  entirely and is the only sampler that takes `randomness`. Useful as an
-  ablation: with the reverse process held fixed, the remaining gap is what
-  training-time corruption contributed on its own. It will not reproduce the
-  paper's tables.
+  entirely and is the only sampler that takes `randomness`. This is the
+  "standard" sampler of Table 6, and the protocol for every row of Table S3:
+  holding the reverse process fixed isolates what training-time corruption
+  contributes on its own. Use it for those tables and `role_aware` for the rest.
 - **`ancestral`** — the exact ancestral sampler, as a reference point. Also
   role-aware.
 
@@ -226,13 +258,17 @@ schedule, which is why the matched-compute claim is structural rather than a
 matter of careful configuration. `UniformSchedule.is_uniform` is what the code
 branches on.
 
-**`inverse_exposure_weighting` is switched off under a uniform schedule.** Eq. 4
-divides each token's loss by its *instantaneous* masking probability
+**Corruption and loss weighting are independent switches.** Eq. 4 divides each
+token's loss by its *instantaneous* masking probability
 `α_t^(r) = 1 − exp(−γ_r·Λ(t))`, so the weight depends on role and on time. At
-`γ ≡ 1` every role shares one `α_t`: the weight carries no role information and
-only rescales each timestep. The model therefore disables it in the uniform
-condition even when the config asks for it, which keeps the baseline exactly
-standard MDLM — the `Uniform / reweighting Off` row of Table S6.
+`γ ≡ 1` every role shares one `α_t`, so the weight carries no role information —
+but it still varies with `t`, and so still changes how much each diffusion time
+contributes to the objective. Uniform corruption with weighting is therefore a
+real condition, not a no-op: it is the `Uniform + Weighting` row of Table 6.
+
+`schedule.mode` and `schedule.inverse_exposure_weighting` are read independently,
+so every cell of that table is configurable on its own. The plain uniform
+baseline sets `inverse_exposure_weighting: false` and is exactly standard MDLM.
 
 The weight is largest at small `t`, where almost nothing is masked, and the `ε`
 in the denominator bounds it at `1/ε = 1000` (`INVERSE_EXPOSURE_EPS` in
@@ -243,14 +279,31 @@ in the denominator bounds it at `1/ε = 1000` (`INVERSE_EXPOSURE_EPS` in
 ## Citation
 
 ```bibtex
-@inproceedings{motifrolediff,
+@inproceedings{ornee2026motifrolediff,
   title     = {{MotifRole-Diff}: Risk-Optimal Role-Aware Corruption for
                Masked Molecular Graph Diffusion},
-  author    = {Anonymous},
-  booktitle = {Under review},
+  author    = {Ornee, Tasfia Nuzhat and Hossain, Elias and
+               Garibay, Ivan and Yousefi, Niloofar},
+  booktitle = {Proceedings of the AAAI Conference on Artificial Intelligence},
   year      = {2026}
 }
 ```
+
+The preprint, which carries the supplement the `S`-prefixed tables and
+Algorithm S1 refer to:
+
+```bibtex
+@article{ornee2026motifrolediff-arxiv,
+  title   = {{MotifRole-Diff}: Risk-Optimal Role-Aware Corruption for
+             Masked Molecular Graph Diffusion},
+  author  = {Ornee, Tasfia Nuzhat and Hossain, Elias and
+             Garibay, Ivan and Yousefi, Niloofar},
+  journal = {arXiv preprint},
+  year    = {2026}
+}
+```
+
+`CITATION.cff` carries the same metadata in machine-readable form.
 
 ## Acknowledgements
 
@@ -261,4 +314,4 @@ public benchmarks.
 
 ## License
 
-See `LICENSE`.
+MIT. See [`LICENSE`](LICENSE).

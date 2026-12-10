@@ -18,11 +18,13 @@ motifrole_diff/tokenizer/*.pyd
 motifrole_diff/tokenizer/sent_utils.c
 
 # --- data, checkpoints, outputs ------------------------------------------
-data/
-checkpoints/
-results/
-outputs/
-wandb/
+# Leading slashes matter: an unanchored `data/` would also exclude the
+# `motifrole_diff/data/` source package.
+/data/
+/checkpoints/
+/results/
+/outputs/
+/wandb/
 *.ckpt
 *.pt
 !**/stats/*.stats.pt

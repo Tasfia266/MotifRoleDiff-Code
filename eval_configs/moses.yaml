@@ -1,4 +1,4 @@
-# Evaluation config for MOSES (paper Table 4, Table S1, Figure 2).
+# Evaluation config for MOSES (paper Table 5, Tables S1-S2, Figure 2).
 #
 #   python -m motifrole_diff.cli.evaluate --config eval_configs/moses.yaml \
 #       --out results/moses.csv

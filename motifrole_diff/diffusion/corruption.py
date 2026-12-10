@@ -145,12 +145,15 @@ class RoleAwareCorruption:
         with the default that is 1000.
 
         Under a uniform schedule every role has the same ``alpha_t``, so this
-        becomes a role-independent function of ``t``: it rescales each timestep's
-        loss but induces no relative reweighting across roles or positions, which
-        is the sense in which the paper calls it inert at ``gamma_r == 1``. It is
-        for that reason not applied at all in the uniform condition (see
-        :class:`~motifrole_diff.diffusion.model.MotifRoleDiffusionModule`), so
-        that the baseline is exactly standard MDLM.
+        becomes a role-*independent* function of ``t``. It induces no relative
+        reweighting across roles or positions, but it is not inert: it still
+        reweights diffusion times against one another, up-weighting the small-``t``
+        steps where little is masked. Corruption and weighting are therefore
+        independent degrees of freedom, and the paper isolates the second one at
+        ``gamma_r == 1`` as the "Uniform + Weighting" row of Table 6. Whether the
+        weight is applied is decided solely by
+        ``schedule.inverse_exposure_weighting`` in the config; it is never
+        inferred from the schedule.
 
         Args:
             sigma_i: ``[B, L]`` per-token noise level ``gamma_r * sigma(t)``.

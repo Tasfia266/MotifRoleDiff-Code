@@ -5,8 +5,6 @@ GPU and no data, so the theoretical core stays checkable anywhere.
 """
 from __future__ import annotations
 
-import math
-
 import pytest
 
 from motifrole_diff.diffusion.risk_allocation import (

@@ -70,3 +70,55 @@ def test_released_schema_wins_over_legacy():
         "sam": {"mode": "sfd", "role_source": "motif", "gamma_motif": GAMMA},
     }
     assert normalize_schedule_config(config).mode == "uniform"
+
+# --------------------------------------------------------------------------- #
+# Configuration independence across the seven ablations of Table 6.
+# --------------------------------------------------------------------------- #
+#: (label, schedule mode, weighting flag) for each row of Table 6. The sampler is
+#: an evaluation-time choice and is set in ``eval_configs/``, not here.
+TABLE_6_ROWS = [
+    ("SENT+Uniform", "uniform", False),
+    ("mSENT+Uniform", "uniform", False),
+    ("Uniform + Weighting", "uniform", True),
+    ("Role-Aware Corrup.", "motif_role", False),
+    ("Role-Aware +Sampler", "motif_role", False),
+    ("Role-Aware +Weighting", "motif_role", True),
+    ("MotifRole-Diff", "motif_role", True),
+]
+
+
+@pytest.mark.parametrize("label,mode,weighting", TABLE_6_ROWS, ids=[r[0] for r in TABLE_6_ROWS])
+def test_each_table_6_row_configures_only_its_own_components(label, mode, weighting):
+    """``schedule.mode`` and the weighting flag are read independently."""
+    config = {
+        "schedule": {
+            "mode": mode,
+            "gamma": {"interface": 0.438, "interior": 1.065, "syntax": 2.367},
+            "inverse_exposure_weighting": weighting,
+        }
+    }
+    cfg = normalize_schedule_config(config)
+    assert cfg.mode == mode
+    assert cfg.inverse_exposure_weighting is weighting
+
+    pytest.importorskip("torch")
+    from motifrole_diff.diffusion.schedules import build_schedule
+
+    assert build_schedule(cfg.mode, cfg.gamma).is_uniform == (mode == "uniform")
+
+
+def test_uniform_mode_does_not_suppress_the_weighting_flag():
+    """The flag survives normalization untouched under a flat schedule."""
+    cfg = normalize_schedule_config(
+        {"schedule": {"mode": "uniform", "inverse_exposure_weighting": True}}
+    )
+    assert cfg.inverse_exposure_weighting is True
+
+
+def test_legacy_exposure_correction_flag_survives_a_uniform_schedule():
+    """Old ``sam:`` checkpoints reach the same condition through translation."""
+    cfg = normalize_schedule_config(
+        {"sam": {"mode": "off", "exposure_correction": True}}
+    )
+    assert cfg.mode == "uniform"
+    assert cfg.inverse_exposure_weighting is True
