@@ -152,32 +152,6 @@ python -m motifrole_diff.cli.sample \
     --tokenized data/qm9_tokens.pt --dataset qm9 --n 1000 --out smiles.txt
 ```
 
-Explore the theory with no GPU, data or model:
-
-```python
-from motifrole_diff.diffusion.risk_allocation import derive_schedule_from_measurements
-
-result = derive_schedule_from_measurements(
-    # Role ids 1, 2, 3 = interior, interface, syntax.
-    frequencies={1: 0.45, 2: 0.20, 3: 0.35},
-    difficulty={1: 0.23, 2: 0.35, 3: 0.11},    # probe NLL, Fig. 1a (2 d.p.)
-    impact={1: 0.620, 2: 0.759, 3: 0.566},     # perturbation impact, RQ1
-    eta=2.0,
-)
-print(result["criticality"])  # interface most critical, syntax least
-print(result["gamma"])        # interface protected, syntax corrupted more
-```
-
-This is a worked example of the derivation, not a reproduction of the shipped
-exponents. Two of its inputs are stand-ins: the role frequencies are illustrative,
-since the paper reports no per-role token shares, and the difficulty and impact
-figures are the rounded ones from the paper's text rather than the full-precision
-measurements the schedule was solved from. It reproduces the *structure* of the
-result — the criticality ordering interface > interior > syntax, and an allocation
-that protects interface and corrupts syntax more — rather than the exact rates.
-To obtain rates for a corpus of your own, measure them with
-`scripts/derive_schedule.py`, which is the path the configs' exponents came from.
-
 ---
 
 ## Reproducing the paper
@@ -204,75 +178,6 @@ three-file split behind Table 6.
 Published-baseline numbers (DiGress, SENT-AR, VAE, JT-VAE, GraphINVENT) are quoted
 from their papers and are not recomputed here. Trained checkpoints and tokenized
 corpora are not shipped; everything is reproducible from the commands above.
-
-### Which sampler to use
-
-This matters for interpreting results:
-
-- **`role_aware`** (default) — Algorithm S1, carrying the derived schedule into
-  the reverse process as well as training, so the schedule is used end-to-end.
-  **This is the protocol behind the headline results**: Tables 3, 4 and 5,
-  Figure 2, and the `MotifRole-Diff` and `Role-Aware +Sampler` rows of Table 6.
-
-  The comparison is still matched, because the sampler reads only the schedule
-  its own checkpoint was trained with. Under the uniform baseline all roles share
-  one exponent, so the schedule term is constant across positions and the ranking
-  reduces to pure confidence — the baseline is sampled schedule-neutrally by the
-  same code path, not by a separate implementation.
-
-  This needs `P(role | token id)`, which `scripts/tokenize_dataset.py` writes into
-  the tokenized corpus. A corpus without it raises rather than sampling with the
-  wrong exponents.
-
-  Positions are ranked by `log confidence + log p_unmask`, exactly Algorithm S1
-  line 14. The reveal counts `k_t` are an input to S1, and
-  `linear_reveal_counts` supplies them by splitting the masked positions evenly
-  across the reverse steps. Variation across seeds comes from the reveal draw
-  (S1 line 18), not from the ranking.
-- **`confidence`** — the standard MDLM confidence sampler, which ignores `γ`
-  entirely and is the only sampler that takes `randomness`. This is the
-  "standard" sampler of Table 6, and the protocol for every row of Table S3:
-  holding the reverse process fixed isolates what training-time corruption
-  contributes on its own. Use it for those tables and `role_aware` for the rest.
-- **`ancestral`** — the exact ancestral sampler, as a reference point. Also
-  role-aware.
-
----
-
-## Notes for readers of the code
-
-A few decisions worth knowing about, each of which is documented at its site in
-the source:
-
-**The token-role prior is estimated, not looked up.** A masked position's role is
-unknown during generation, so Algorithm S1 marginalizes it out using `P(r | v)`.
-That prior *cannot* be read off a token id: the same atom-index token is
-`INTERIOR` when the traversal stays inside a motif and `INTERFACE` when it crosses
-a boundary. It is estimated by counting role occurrences per token id over the
-tokenized corpus (`tokenizer/role_prior.py`) and stored with that corpus. A
-checkpoint whose corpus lacks the prior will refuse to sample role-aware rather
-than silently use wrong exponents.
-
-**Uniform MDLM is not a separate implementation.** It is this model with a flat
-schedule, which is why the matched-compute claim is structural rather than a
-matter of careful configuration. `UniformSchedule.is_uniform` is what the code
-branches on.
-
-**Corruption and loss weighting are independent switches.** Eq. 4 divides each
-token's loss by its *instantaneous* masking probability
-`α_t^(r) = 1 − exp(−γ_r·Λ(t))`, so the weight depends on role and on time. At
-`γ ≡ 1` every role shares one `α_t`, so the weight carries no role information —
-but it still varies with `t`, and so still changes how much each diffusion time
-contributes to the objective. Uniform corruption with weighting is therefore a
-real condition, not a no-op: it is the `Uniform + Weighting` row of Table 6.
-
-`schedule.mode` and `schedule.inverse_exposure_weighting` are read independently,
-so every cell of that table is configurable on its own. The plain uniform
-baseline sets `inverse_exposure_weighting: false` and is exactly standard MDLM.
-
-The weight is largest at small `t`, where almost nothing is masked, and the `ε`
-in the denominator bounds it at `1/ε = 1000` (`INVERSE_EXPOSURE_EPS` in
-`diffusion/corruption.py`).
 
 ---
 
